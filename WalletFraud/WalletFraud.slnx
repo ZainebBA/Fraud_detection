@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Account/Account.csproj" />
+    <Project Path="src/ApiGateway/ApiGateway.csproj" />
+    <Project Path="src/BuildingBlocks/BuildingBlocks.csproj" />
+    <Project Path="src/Fraud/Fraud.csproj" />
+    <Project Path="src/Notification/Notification.csproj" />
+    <Project Path="src/Transaction/Transaction.csproj" />
+  </Folder>
+  <Folder Name="/Éléments de solution/">
+    <File Path=".gitignore" />
+  </Folder>
+</Solution>
