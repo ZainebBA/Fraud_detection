@@ -1,3 +1,7 @@
+using Account.Api.Data;
+using Account.Repositories;
+using Microsoft.EntityFrameworkCore;
+
 namespace Account
 {
     public class Program
@@ -6,19 +10,22 @@ namespace Account
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
-
             builder.Services.AddControllers();
+            builder.Services.AddEndpointsApiExplorer();
+            builder.Services.AddSwaggerGen();
+
+            // 1) La base de données
+            builder.Services.AddDbContext<AccountDbContext>(o =>
+                o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+
+            // 2) Le repository (une fois pour toutes les entités)
+            builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AccountDbContext>());
+            builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
             var app = builder.Build();
 
-            // Configure the HTTP request pipeline.
-
-            app.UseHttpsRedirection();
-
-            app.UseAuthorization();
-
-
+            app.UseSwagger();
+            app.UseSwaggerUI();
             app.MapControllers();
 
             app.Run();
