@@ -1,6 +1,6 @@
 @Transaction_HostAddress = http://localhost:5161
 
-### Créer un virement (remplacer les Guid par de vrais comptes Account)
+### Créer un virement
 POST {{Transaction_HostAddress}}/api/transactions
 Content-Type: application/json
 
