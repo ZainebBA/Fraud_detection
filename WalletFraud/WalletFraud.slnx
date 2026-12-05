@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Account.Application/Account.Application.csproj" />
+    <Project Path="src/Account.Domain/Account.Domain.csproj" />
+    <Project Path="src/Account.Infrastructure/Account.Infrastructure.csproj" />
     <Project Path="src/Account/Account.csproj" />
     <Project Path="src/ApiGateway/ApiGateway.csproj" />
     <Project Path="src/BuildingBlocks/BuildingBlocks.csproj" />
