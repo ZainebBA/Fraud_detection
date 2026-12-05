@@ -9,6 +9,8 @@ public class AccountDbContext : DbContext
 
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Compte> Comptes => Set<Compte>();
+    public DbSet<OperationTraitee> OperationsTraitees => Set<OperationTraitee>(); 
+    
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -18,5 +20,8 @@ public class AccountDbContext : DbContext
             .HasOne(c => c.Client)
             .WithMany(c => c.Comptes)
             .HasForeignKey(c => c.ClientId);
+
+        b.Entity<OperationTraitee>().HasKey(o => o.TransactionId);
+
     }
 }

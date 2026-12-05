@@ -6,17 +6,18 @@ using TransactionService.Models;
 using TransactionService.Repositories;
 using TransactionService.Services;
 
+
 namespace TransactionService.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]          // => /api/transactions
 public class TransactionsController : ControllerBase
 {
-    private readonly IRepository<Transaction> _repo;
+    private readonly IRepository<TransactionEntity> _repo;
     private readonly IAccountClient _accounts;
     private readonly IPublishEndpoint _publisher;
 
-    public TransactionsController(IRepository<Transaction> repo, IAccountClient accounts, IPublishEndpoint publisher)
+    public TransactionsController(IRepository<TransactionEntity> repo, IAccountClient accounts, IPublishEndpoint publisher)
     {
         _repo = repo;
         _accounts = accounts;
@@ -48,7 +49,7 @@ public class TransactionsController : ControllerBase
         if (dest is null) return NotFound("Compte destination introuvable");
         if (source.Solde < dto.Montant) return BadRequest("Solde insuffisant");                      // 400
 
-        var t = new Transaction
+        var t = new TransactionEntity
         {
             Id = Guid.NewGuid(),
             CompteSourceId = dto.CompteSourceId,
@@ -93,6 +94,16 @@ public class TransactionsController : ControllerBase
         });
     }
 
-    private static TransactionDto ToDto(Transaction t) =>
-        new(t.Id, t.CompteSourceId, t.CompteDestId, t.Montant, t.Statut, t.DateCreation, t.MotifBlocage);
+    private static TransactionDto ToDto(TransactionEntity t)
+    {
+        return new TransactionDto(
+            t.Id,
+            t.CompteSourceId,
+            t.CompteDestId,
+            t.Montant,
+            t.Statut.ToString(), // Conversion enum -> string
+            t.DateCreation,
+            t.MotifBlocage
+        );
+    }
 }

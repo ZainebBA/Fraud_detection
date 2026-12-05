@@ -2,29 +2,36 @@
 using Fraud.Entities;
 using Fraud.Services;
 using MassTransit;
+using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Contracts;
 
 namespace Fraud.Consumers
 {
-    public class TransactionCreatedConsumer //: IConsumer<TransactionCreated>
+    public class TransactionCreatedConsumer : IConsumer<TransactionCreated>
     {
         private readonly FraudDbContext _db;
         private readonly FraudEvaluator _evaluator;
+        private readonly ILogger<TransactionCreatedConsumer> _log;
 
-        public TransactionCreatedConsumer(FraudDbContext db, FraudEvaluator evaluator)
-        { _db = db; _evaluator = evaluator; }
+        public TransactionCreatedConsumer(FraudDbContext db, FraudEvaluator evaluator,
+                                          ILogger<TransactionCreatedConsumer> log)
+        {
+            _db = db; _evaluator = evaluator; _log = log;
+        }
 
-        /*public async Task Consume(ConsumeContext<TransactionCreated> context)
+        public async Task Consume(ConsumeContext<TransactionCreated> context)
         {
             var msg = context.Message;
 
-            // Idempotence : si on a déjà traité ce message, on ignore
-            if (await _db.TransactionsRecues.AnyAsync(x => x.TransactionId == msg.TransactionId))
+            // Idempotence : message déjà traité
+            if (await _db.TransactionsRecues.AnyAsync(t => t.TransactionId == msg.TransactionId))
+            {
+                _log.LogWarning("Transaction {Id} déjà évaluée, message ignoré", msg.TransactionId);
                 return;
+            }
 
-            // 1. Évaluer AVANT d'enregistrer (sinon la transaction se compte elle-même dans la rafale)
-            var (bloque, regle, motif) = await _evaluator.EvaluerAsync(msg);
+            var res = await _evaluator.EvaluerAsync(msg);
 
-            // 2. Enregistrer la transaction reçue
             _db.TransactionsRecues.Add(new TransactionRecue
             {
                 Id = Guid.NewGuid(),
@@ -34,31 +41,35 @@ namespace Fraud.Consumers
                 Date = msg.Date
             });
 
-            if (bloque)
+            Alerte? alerte = null;
+            if (res.Bloque)
             {
-                // 3a. Créer l'alerte
-                var alerte = new Alerte
+                alerte = new Alerte
                 {
                     Id = Guid.NewGuid(),
                     TransactionId = msg.TransactionId,
-                    RegleId = regle!.Id,
+                    RegleId = res.RegleId!.Value,
                     Date = DateTime.UtcNow,
                     StatutAlerte = StatutAlerte.Nouvelle
                 };
                 _db.Alertes.Add(alerte);
-                await _db.SaveChangesAsync();
+            }
 
-                await context.Publish(new TransactionBlocked(msg.TransactionId, motif!));
-                await context.Publish(new AlertRaised(alerte.Id, msg.TransactionId, msg.ClientId,
-                    $"Virement suspect : {motif}"));
+            await _db.SaveChangesAsync();   // une seule sauvegarde
+
+            if (res.Bloque)
+            {
+                await context.Publish(new TransactionBlocked(msg.TransactionId, res.Motif!));
+                await context.Publish(new AlertRaised(alerte!.Id, msg.TransactionId, msg.ClientId,
+                    $"Virement de {msg.Montant} bloqué : {res.Motif}"));
+                _log.LogInformation("Transaction {Id} BLOQUÉE : {Motif}", msg.TransactionId, res.Motif);
             }
             else
             {
-                // 3b. Tout va bien
-                await _db.SaveChangesAsync();
                 await context.Publish(new TransactionApproved(
                     msg.TransactionId, msg.CompteSourceId, msg.CompteDestId, msg.Montant));
+                _log.LogInformation("Transaction {Id} APPROUVÉE", msg.TransactionId);
             }
-        }*/
+        }
     }
 }

@@ -37,11 +37,10 @@ namespace TransactionService
             // 4) RabbitMQ / MassTransit
             builder.Services.AddMassTransit(x =>
             {
-                x.SetEndpointNameFormatter(
-                    new KebabCaseEndpointNameFormatter("transaction", false));
-
                 x.AddConsumer<TransactionApprovedConsumer>();
                 x.AddConsumer<TransactionBlockedConsumer>();
+
+                x.SetEndpointNameFormatter(new KebabCaseEndpointNameFormatter("transaction", false));
 
                 x.UsingRabbitMq((ctx, cfg) =>
                 {
@@ -50,7 +49,7 @@ namespace TransactionService
                         h.Username(builder.Configuration["RabbitMq:User"]!);
                         h.Password(builder.Configuration["RabbitMq:Password"]!);
                     });
-
+                    cfg.UseMessageRetry(r => r.Interval(3, TimeSpan.FromSeconds(5)));
                     cfg.ConfigureEndpoints(ctx);
                 });
             });

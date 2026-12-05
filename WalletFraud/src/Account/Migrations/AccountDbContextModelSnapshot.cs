@@ -73,6 +73,20 @@ namespace Account.Migrations
                     b.ToTable("Comptes");
                 });
 
+            modelBuilder.Entity("Account.Models.OperationTraitee", b =>
+                {
+                    b.Property<Guid>("TransactionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("TransactionId");
+
+                    b.ToTable("OperationsTraitees");
+                });
+
             modelBuilder.Entity("Account.Models.Compte", b =>
                 {
                     b.HasOne("Account.Models.Client", "Client")

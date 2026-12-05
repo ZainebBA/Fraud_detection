@@ -1,6 +1,6 @@
 namespace TransactionService.Models;
 
-public class Transaction
+public class TransactionEntity
 {
     public Guid Id { get; set; }
 
