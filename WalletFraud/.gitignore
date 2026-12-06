@@ -68,3 +68,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Secrets Docker
+.env

@@ -1,0 +1,244 @@
+
+services:
+
+  # =========================
+  # SQL SERVER
+  # =========================
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: wallet-sqlserver
+
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD}
+
+    ports:
+      - "1433:1433"
+
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+    networks:
+      - wallet-network
+
+    restart: unless-stopped
+
+
+  # =========================
+  # RABBITMQ
+  # =========================
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: wallet-rabbitmq
+
+    environment:
+      RABBITMQ_DEFAULT_USER: walletuser
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+
+    ports:
+      - "15672:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - wallet-network
+
+    restart: unless-stopped
+
+
+  # =========================
+  # ACCOUNT SERVICE
+  # =========================
+  account-service:
+    build:
+      context: .
+      dockerfile: src/Account/Dockerfile
+
+    container_name: wallet-account
+
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=AccountDb;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: walletuser
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+
+    expose:
+      - "8080"
+
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    networks:
+      - wallet-network
+
+    restart: unless-stopped
+
+
+  # =========================
+  # TRANSACTION SERVICE
+  # =========================
+  transaction-service:
+    build:
+      context: .
+      dockerfile: src/Transaction/Dockerfile
+
+    container_name: wallet-transaction
+
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=TransactionDb;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: walletuser
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+
+    expose:
+      - "8080"
+
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    networks:
+      - wallet-network
+
+    restart: unless-stopped
+
+
+  # =========================
+  # FRAUD SERVICE
+  # =========================
+  fraud-service:
+    build:
+      context: .
+      dockerfile: src/Fraud/Dockerfile
+
+    container_name: wallet-fraud
+
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=FraudDb;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: walletuser
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+
+    expose:
+      - "8080"
+
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    networks:
+      - wallet-network
+
+    restart: unless-stopped
+
+
+  # =========================
+  # NOTIFICATION SERVICE
+  # =========================
+  notification-service:
+    build:
+      context: .
+      dockerfile: src/Notification/Dockerfile
+
+    container_name: wallet-notification
+
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=NotificationDb;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+      RabbitMq__Host: rabbitmq
+      RabbitMq__User: walletuser
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+
+    expose:
+      - "8080"
+
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+    networks:
+      - wallet-network
+
+    restart: unless-stopped
+
+
+  # =========================
+  # API GATEWAY
+  # =========================
+  gateway:
+    build:
+      context: .
+      dockerfile: src/ApiGateway/Dockerfile
+
+    container_name: wallet-gateway
+
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__Default: "Server=sqlserver,1433;Database=AuthDb;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True;"
+      Jwt__Key: ${JWT_KEY}
+
+    ports:
+      - "5000:8080"
+
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      account-service:
+        condition: service_started
+      transaction-service:
+        condition: service_started
+      fraud-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+
+    networks:
+      - wallet-network
+
+    restart: unless-stopped
+
+
+# =========================
+# VOLUMES
+# =========================
+volumes:
+  sqlserver_data:
+  rabbitmq_data:
+
+
+# =========================
+# NETWORK
+# =========================
+networks:
+  wallet-network:
+    driver: bridge
